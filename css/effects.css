@@ -1,0 +1,98 @@
+/* Glow Effect */
+.glow-effect .stick-point {
+    box-shadow: 0 0 20px var(--glow-color, #00FFFF),
+        0 0 40px var(--glow-color, #00FFFF),
+        0 0 60px var(--glow-color, #00FFFF);
+}
+
+.glow-effect .stick.show-frame {
+    box-shadow: 0 0 15px var(--glow-color, #00FFFF),
+        0 0 30px var(--glow-color, #00FFFF);
+}
+
+/* No Outline */
+.stick-point.no-outline {
+    box-shadow: none;
+}
+
+/* Stick Shapes */
+.stick-point.circle {
+    border-radius: 50%;
+}
+
+.stick-point.square {
+    border-radius: 0;
+}
+
+.stick-point.filled {
+    border-radius: 50%;
+}
+
+/* Cross shape - uses pseudo elements */
+.stick-point.cross {
+    border-radius: 0;
+    border: none !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.stick-point.cross::before,
+.stick-point.cross::after {
+    content: '';
+    position: absolute;
+    background-color: var(--stick-color, white);
+    top: 50%;
+    left: 50%;
+}
+
+.stick-point.cross::before {
+    width: 100%;
+    height: 3px;
+    transform: translate(-50%, -50%);
+}
+
+.stick-point.cross::after {
+    width: 3px;
+    height: 100%;
+    transform: translate(-50%, -50%);
+}
+
+/* Triangle - use clip-path for proper centering */
+.stick-point.triangle {
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background-color: var(--stick-color, white) !important;
+    clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
+}
+
+/* Diamond shape */
+.stick-point.diamond {
+    border-radius: 0;
+}
+
+/* Clean View */
+body.clean-view #ui-layer,
+body.clean-view #debug,
+body.clean-view #allAxes,
+body.clean-view #controls-hint,
+body.clean-view #controllerInfo {
+    display: none !important;
+}
+
+/* Calibration Mode */
+body.calibration-mode .stick-point {
+    animation: calibration-pulse 1s ease-in-out infinite;
+}
+
+@keyframes calibration-pulse {
+
+    0%,
+    100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.5;
+    }
+}

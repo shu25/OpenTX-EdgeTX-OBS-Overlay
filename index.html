@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stick Overlay V6</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/effects.css">
+    <!-- Removed labels.css and reset.css as they are integrated/replaced by style.css -->
+</head>
+
+<body>
+    <div id="container">
+        <!-- Background Layer -->
+        <div id="background-layer"></div>
+
+        <!-- Trail Canvas -->
+        <canvas id="trail-canvas"></canvas>
+
+        <!-- Sticks Layer -->
+        <!-- Logic expects IDs: leftStick, leftStickPoint, etc. -->
+        <div id="leftStick" class="stick">
+            <div class="stick-labels">
+                <span class="label-top" id="label-left-top-display">Y+</span>
+                <span class="label-bottom" id="label-left-bottom-display">Y-</span>
+                <span class="label-left" id="label-left-left-display">X-</span>
+                <span class="label-right" id="label-left-right-display">X+</span>
+            </div>
+            <div class="stick-cross">
+                <div class="stick-horizontal"></div>
+                <div class="stick-vertical"></div>
+            </div>
+            <div class="stick-point" id="leftStickPoint"></div>
+        </div>
+
+        <div id="rightStick" class="stick">
+            <div class="stick-labels">
+                <span class="label-top" id="label-right-top-display">Y+</span>
+                <span class="label-bottom" id="label-right-bottom-display">Y-</span>
+                <span class="label-left" id="label-right-left-display">X-</span>
+                <span class="label-right" id="label-right-right-display">X+</span>
+            </div>
+            <div class="stick-cross">
+                <div class="stick-horizontal"></div>
+                <div class="stick-vertical"></div>
+            </div>
+            <div class="stick-point" id="rightStickPoint"></div>
+        </div>
+
+        <!-- UI Overlay Layer -->
+        <div id="ui-layer">
+            <div id="debug" class="info-panel">
+                <div id="axisValues">LX: 0.00 LY: 0.00 RX: 0.00 RY: 0.00</div>
+            </div>
+
+            <div id="allAxes" class="info-panel" style="display:none;"></div> <!-- Kept for compatibility if needed -->
+
+            <div id="controls-hint" class="info-panel">
+                <span><span class="key-badge">S</span> <span data-i18n="hint_settings">Settings</span></span>
+                <span><span class="key-badge">C</span> <span data-i18n="hint_clean">Clean View</span></span>
+            </div>
+
+            <div id="controllerInfo" class="info-panel">No Controller</div>
+
+            <div id="noController" style="display:none;">
+                <div data-i18n="no_controller">Controller Disconnected</div>
+            </div>
+
+        </div>
+
+        <!-- Overlay Layer for Persistent Labels -->
+        <div id="overlay-layer">
+            <div id="device-label" class="movable-label" style="display:none;">Controller</div>
+            <div id="mode-label" class="movable-label" style="display:none;">Mode 2</div>
+        </div>
+
+        <!-- Settings Modal (Floating Glass Panel) -->
+        <div id="settings-modal" class="hidden">
+            <div class="settings-content">
+                <div class="settings-header">
+                    <h2>
+                        <span style="color: var(--primary-color);">❖</span>
+                        <span data-i18n="settings_title">Configuration</span>
+                    </h2>
+
+                    <div class="lang-switch-container">
+                        <button class="lang-btn active" data-lang="ja">JP</button>
+                        <button class="lang-btn" data-lang="en">EN</button>
+                    </div>
+
+                    <button id="close-settings" title="Close">×</button>
+                </div>
+
+                <div class="tabs">
+                    <button class="tab-btn active" data-tab="general" data-i18n="tab_general">General</button>
+                    <button class="tab-btn" data-tab="visuals" data-i18n="tab_visuals">Visuals</button>
+                    <button class="tab-btn" data-tab="trails" data-i18n="tab_trails">Trails</button>
+                    <button class="tab-btn" data-tab="layout" data-i18n="tab_layout">Layout</button>
+                    <button class="tab-btn" data-tab="bindings" data-i18n="tab_bindings">Input</button>
+                    <button class="tab-btn" data-tab="credits" data-i18n="tab_credits">Credits</button>
+                </div>
+
+                <!-- Tab: General -->
+                <div class="tab-content active" id="tab-general">
+                    <div class="setting-group">
+                        <label data-i18n="preset">Preset</label>
+                        <div class="preset-buttons">
+                            <button class="preset-btn active" data-preset="default">Mode 2</button>
+                            <button class="preset-btn" data-preset="mode1">Mode 1</button>
+                            <button class="preset-btn" data-preset="xbox">Xbox</button>
+                            <button class="preset-btn" data-preset="ps">PS</button>
+                        </div>
+                    </div>
+
+                    <h3 style="color:var(--text-muted); font-size:12px; margin-top:20px; text-transform:uppercase; letter-spacing:1px; border-bottom:1px solid var(--border-glass); padding-bottom:4px;"
+                        data-i18n="label_config">Label Configuration</h3>
+
+                    <div class="setting-group" style="align-items: flex-start;">
+                        <label data-i18n="left_stick_labels" style="margin-top: 6px;">Left Stick</label>
+                        <div class="vertical-label-group">
+                            <div class="v-label-row"><span>Top</span><input type="text" id="label-left-top" value="Y+">
+                            </div>
+                            <div class="v-label-row"><span>Btm</span><input type="text" id="label-left-bottom"
+                                    value="Y-"></div>
+                            <div class="v-label-row"><span>Left</span><input type="text" id="label-left-left"
+                                    value="X-"></div>
+                            <div class="v-label-row"><span>Right</span><input type="text" id="label-left-right"
+                                    value="X+"></div>
+                        </div>
+                    </div>
+
+                    <div class="setting-group" style="align-items: flex-start;">
+                        <label data-i18n="right_stick_labels" style="margin-top: 6px;">Right Stick</label>
+                        <div class="vertical-label-group">
+                            <div class="v-label-row"><span>Top</span><input type="text" id="label-right-top" value="Y+">
+                            </div>
+                            <div class="v-label-row"><span>Btm</span><input type="text" id="label-right-bottom"
+                                    value="Y-"></div>
+                            <div class="v-label-row"><span>Left</span><input type="text" id="label-right-left"
+                                    value="X-"></div>
+                            <div class="v-label-row"><span>Right</span><input type="text" id="label-right-right"
+                                    value="X+"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab: Visuals -->
+                <div class="tab-content" id="tab-visuals">
+                    <h3 style="color:var(--text-muted); font-size:12px; margin-top:20px; text-transform:uppercase; letter-spacing:1px; border-bottom:1px solid var(--border-glass); padding-bottom:4px;"
+                        data-i18n="general_visuals">General Visuals</h3>
+                    <div class="setting-group">
+                        <label data-i18n="bg_transparent">Transparent Background</label>
+                        <input type="checkbox" id="bg-transparent">
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="bg_color">Background Color</label>
+                        <div class="color-picker-custom">
+                            <input type="text" id="bg-color" value="#0f0f12" placeholder="#RRGGBB">
+                            <div id="bg-color-sample" class="color-sample" style="background-color: #0f0f12;"></div>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="stick_color">Stick Color</label>
+                        <div class="color-picker-custom">
+                            <input type="text" id="stick-color" value="#ffffff" placeholder="#RRGGBB">
+                            <div id="stick-color-sample" class="color-sample" style="background-color: #ffffff;"></div>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="glow_effect">Glow Effect</label>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <input type="checkbox" id="glow-enabled">
+                            <div class="color-picker-custom small">
+                                <input type="text" id="glow-color" value="#00ffff" placeholder="#RRGGBB">
+                                <div id="glow-color-sample" class="color-sample" style="background-color: #00ffff;">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="stick_shape">Stick Shape</label>
+                        <select id="stick-shape">
+                            <option value="circle" data-i18n="shape_circle">Circle</option>
+                            <option value="square" data-i18n="shape_square">Square</option>
+                            <option value="diamond" data-i18n="shape_diamond">Diamond</option>
+                            <option value="emoji" data-i18n="shape_emoji">Emoji</option>
+                        </select>
+                    </div>
+                    <div class="setting-group" id="emoji-settings" style="display:none;">
+                        <label data-i18n="emoji_char">Emoji Character</label>
+                        <input type="text" id="emoji-char" value="🌺" style="width: 50px; text-align:center;">
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="stick_size">Stick Size</label>
+                        <div style="display:flex; align-items:center;">
+                            <input type="range" id="stick-size" min="5" max="50" value="16">
+                            <button class="reset-btn" data-reset="stick-size" data-default="16">↺</button>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="show_frame">Show Frame</label>
+                        <input type="checkbox" id="show-frame">
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="frame_roundness">Frame Roundness</label>
+                        <div style="display:flex; align-items:center;">
+                            <input type="range" id="frame-roundness" min="0" max="50" value="16">
+                            <button class="reset-btn" data-reset="frame-roundness" data-default="16">↺</button>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="stick_bg_enabled">Inner Background</label>
+                        <input type="checkbox" id="stick-bg-enabled" checked>
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="stick_bg_color">Inner Color</label>
+                        <div class="color-picker-custom">
+                            <input type="text" id="stick-bg-color" value="#ffffff" placeholder="#RRGGBB">
+                            <div id="stick-bg-color-sample" class="color-sample" style="background-color: #ffffff;">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="stick_bg_opacity">Inner Opacity</label>
+                        <div style="display:flex; align-items:center;">
+                            <input type="range" id="stick-bg-opacity" min="0" max="1" step="0.01" value="0.1">
+                        </div>
+                    </div>
+                    <!-- Removed hidden inputs as we restored them above -->
+                    <div class="setting-group">
+                        <label>Dashed Crosshair</label>
+                        <input type="checkbox" id="dashed-crosshair">
+                    </div>
+                    <div class="setting-group">
+                        <label>Show Labels</label>
+                        <input type="checkbox" id="show-labels" checked>
+                    </div>
+                </div>
+
+                <!-- Tab: Trails -->
+                <div class="tab-content" id="tab-trails">
+                    <div class="setting-group">
+                        <label data-i18n="enable_trails">Enable Trails</label>
+                        <input type="checkbox" id="trails-enabled">
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="trail_length">Length</label>
+                        <div style="display:flex; align-items:center;">
+                            <input type="range" id="trail-length" min="1" max="200" value="20">
+                            <button class="reset-btn" data-reset="trail-length" data-default="20">↺</button>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="trail_color">Color</label>
+                        <div class="color-picker-custom">
+                            <input type="text" id="trail-color" value="#00ffff" placeholder="#RRGGBB">
+                            <div id="trail-color-sample" class="color-sample" style="background-color: #00ffff;"></div>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="trail_width">Width</label>
+                        <div style="display:flex; align-items:center;">
+                            <input type="range" id="trail-width" min="1" max="20" value="4">
+                            <button class="reset-btn" data-reset="trail-width" data-default="4">↺</button>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="trail_fade">Fade Out</label>
+                        <input type="checkbox" id="trail-fade">
+                    </div>
+                </div>
+
+                <!-- Tab: Layout -->
+                <div class="tab-content" id="tab-layout">
+                    <div class="setting-group">
+                        <label data-i18n="scale">Scale</label>
+                        <div style="display:flex; align-items:center;">
+                            <input type="range" id="layout-scale" min="0.5" max="2" step="0.1" value="1">
+                            <button class="reset-btn" data-reset="layout-scale" data-default="1">↺</button>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="stick_spacing">Stick Spacing</label>
+                        <div style="display:flex; align-items:center;">
+                            <input type="range" id="layout-spacing" min="0" max="100" value="30">
+                            <button class="reset-btn" data-reset="layout-spacing" data-default="30">↺</button>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="center_offset">Center Offset</label>
+                        <div style="display:flex; align-items:center;">
+                            <input type="range" id="layout-offset" min="-50" max="50" value="0">
+                            <button class="reset-btn" data-reset="layout-offset" data-default="0">↺</button>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <div style="display:flex; align-items:center;">
+                            <input type="range" id="layout-vertical-pos" min="0" max="100" value="50">
+                            <button class="reset-btn" data-reset="layout-vertical-pos" data-default="50">↺</button>
+                        </div>
+                    </div>
+
+                    <!-- Device Label Settings -->
+                    <h3 style="color:var(--text-muted); font-size:12px; margin-top:20px; text-transform:uppercase; letter-spacing:1px; border-bottom:1px solid var(--border-glass); padding-bottom:4px;"
+                        data-i18n="device_label_settings">Device Label</h3>
+                    <div class="setting-group">
+                        <label data-i18n="show_device_label">Show Label</label>
+                        <input type="checkbox" id="device-label-enabled">
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="position_x">Position X</label>
+                        <div style="display:flex; align-items:center;">
+                            <input type="range" id="device-label-x" min="0" max="100" value="50">
+                            <button class="reset-btn" data-reset="device-label-x" data-default="50">↺</button>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="position_y">Position Y</label>
+                        <div style="display:flex; align-items:center;">
+                            <input type="range" id="device-label-y" min="0" max="100" value="20">
+                            <button class="reset-btn" data-reset="device-label-y" data-default="20">↺</button>
+                        </div>
+                    </div>
+
+                    <!-- Mode Label Settings -->
+                    <h3 style="color:var(--text-muted); font-size:12px; margin-top:20px; text-transform:uppercase; letter-spacing:1px; border-bottom:1px solid var(--border-glass); padding-bottom:4px;"
+                        data-i18n="mode_label_settings">Mode Label</h3>
+                    <div class="setting-group">
+                        <label data-i18n="show_mode_label">Show Mode</label>
+                        <input type="checkbox" id="mode-label-enabled">
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="position_x">Position X</label>
+                        <div style="display:flex; align-items:center;">
+                            <input type="range" id="mode-label-x" min="0" max="100" value="50">
+                            <button class="reset-btn" data-reset="mode-label-x" data-default="50">↺</button>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="position_y">Position Y</label>
+                        <div style="display:flex; align-items:center;">
+                            <input type="range" id="mode-label-y" min="0" max="100" value="80">
+                            <button class="reset-btn" data-reset="mode-label-y" data-default="80">↺</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab: Bindings -->
+                <div class="tab-content" id="tab-bindings">
+                    <div class="setting-group">
+                        <label data-i18n="invert_left_y">Invert Left Y</label>
+                        <input type="checkbox" id="invert-ly">
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="invert_right_y">Invert Right Y</label>
+                        <input type="checkbox" id="invert-ry">
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="smoothing">Smoothing</label>
+                        <input type="range" id="input-smoothing" min="0" max="0.95" step="0.05" value="0.1">
+                    </div>
+
+                    <h3 style="color:var(--text-muted); font-size:12px; margin-top:20px; text-transform:uppercase; letter-spacing:1px; border-bottom:1px solid var(--border-glass); padding-bottom:4px;"
+                        data-i18n="axis_mapping">Axis Mapping</h3>
+
+                    <div class="setting-group">
+                        <label>Left X</label>
+                        <input type="number" id="map-lx" min="0" max="10">
+                    </div>
+                    <div class="setting-group">
+                        <label>Left Y</label>
+                        <input type="number" id="map-ly" min="0" max="10">
+                    </div>
+                    <div class="setting-group">
+                        <label>Right X</label>
+                        <input type="number" id="map-rx" min="0" max="10">
+                    </div>
+                    <div class="setting-group">
+                        <label>Right Y</label>
+                        <input type="number" id="map-ry" min="0" max="10">
+                    </div>
+
+                    <div class="setting-group">
+                        <label data-i18n="calibration">Calibration</label>
+                        <button id="calibration-btn" data-i18n="btn_start">Start</button>
+                    </div>
+
+                    <div id="calibration-display" class="calibration-display hidden">
+                        <div class="calibration-axes"
+                            style="display: grid; grid-template-columns: 1fr 1fr; gap:5px; font-family:monospace; color:var(--success-color);">
+                            <div>Axis 0: <span id="cal-axis-0">0.00</span></div>
+                            <div>Axis 1: <span id="cal-axis-1">0.00</span></div>
+                            <div>Axis 2: <span id="cal-axis-2">0.00</span></div>
+                            <div>Axis 3: <span id="cal-axis-3">0.00</span></div>
+                            <div>Axis 4: <span id="cal-axis-4">0.00</span></div>
+                            <div>Axis 5: <span id="cal-axis-5">0.00</span></div>
+                        </div>
+                        <p class="calibration-hint" data-i18n="cal_hint">Move sticks to identify axis numbers</p>
+                    </div>
+                </div>
+
+                <!-- Tab: Credits -->
+                <div class="tab-content" id="tab-credits">
+                    <div style="text-align: center; padding: 20px;">
+                        <h3 style="margin-bottom: 10px; color: var(--primary-color);">Stick Overlay V6</h3>
+                        <p style="color: var(--text-muted); font-size: 13px;">Advanced Stick Visualizer</p>
+                        <hr style="border: 0; border-top: 1px solid var(--border-glass); margin: 20px 0;">
+                        <p style="margin-bottom: 8px;">Created with by tana25</p>
+                        <p style="font-size: 11px; color: var(--text-muted);">2026/01/21</p>
+                        <div style="margin-top: 30px;">
+                            <p style="font-size: 11px; color: var(--text-muted);">v6.0.0</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/settings.js"></script>
+    <script src="js/render.js"></script>
+    <script src="js/input.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/app.js"></script>
+</body>
+
+</html>

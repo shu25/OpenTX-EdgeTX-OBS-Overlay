@@ -1,0 +1,20 @@
+.reset-btn {
+    background: #666;
+    border: none;
+    color: white;
+    padding: 5px 10px;
+    cursor: pointer;
+    border-radius: 4px;
+    font-size: 16px;
+    margin-left: 5px;
+    min-width: 30px;
+    height: 30px;
+}
+
+.reset-btn:hover {
+    background: #777;
+}
+
+.reset-btn:active {
+    background: #555;
+}
