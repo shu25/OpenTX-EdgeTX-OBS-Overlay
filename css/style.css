@@ -1,0 +1,720 @@
+:root {
+    /* Colors */
+    --primary-color: #00ffff;
+    --primary-glow: rgba(0, 255, 255, 0.4);
+    --secondary-color: #ff00ff;
+    --text-color: #ffffff;
+    --text-muted: rgba(255, 255, 255, 0.6);
+    --bg-dark: #0f0f12;
+    --bg-glass: rgba(20, 20, 25, 0.7);
+    --border-glass: rgba(255, 255, 255, 0.1);
+    --success-color: #00ff9d;
+    --danger-color: #ff4757;
+
+    /* Spacing */
+    --spacing-xs: 4px;
+    --spacing-sm: 8px;
+    --spacing-md: 16px;
+    --spacing-lg: 24px;
+
+    /* Radius */
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 16px;
+    --radius-full: 9999px;
+
+    /* Effects */
+    --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.3);
+    --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.5);
+    --backdrop-blur: blur(12px);
+    --transition-fast: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    box-sizing: border-box;
+    -webkit-font-smoothing: antialiased;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background-color: var(--bg-dark);
+    /* Default, will be transparent/overridden by settings */
+    color: var(--text-color);
+    font-size: 14px;
+    width: 100vw;
+    height: 100vh;
+}
+
+/* --- Layout --- */
+#container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+#background-layer {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(30, 30, 40, 0.5) 0%, rgba(10, 10, 12, 0.9) 100%);
+    z-index: -1;
+}
+
+#trail-canvas {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+}
+
+/* --- Sticks & Visuals --- */
+.stick {
+    position: absolute;
+    width: 150px;
+    height: 150px;
+    border-radius: var(--radius-lg);
+    z-index: 10;
+    /* Glass effect for stick container */
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-glass);
+    /* box-shadow: 0 0 20px rgba(0, 0, 0, 0.2); Removed haze */
+    /* backdrop-filter: blur(2px); Removed haze */
+    transition: transform var(--transition-fast);
+}
+
+.stick-cross {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.5;
+}
+
+.stick-horizontal,
+.stick-vertical {
+    position: absolute;
+    background-color: var(--text-muted);
+}
+
+.stick-horizontal {
+    width: 100%;
+    height: 1px;
+    top: 50%;
+    left: 0;
+    transform: translateY(-50%);
+}
+
+.stick-vertical {
+    width: 1px;
+    height: 100%;
+    left: 50%;
+    top: 0;
+    transform: translateX(-50%);
+}
+
+.stick-point {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    top: 50%;
+    left: 50%;
+    margin: -8px 0 0 -8px;
+    border-radius: 50%;
+    background-color: var(--primary-color);
+    /* box-shadow: 0 0 10px var(--primary-glow), inset 0 0 5px rgba(255, 255, 255, 0.8); Reduced glow for clarity */
+    box-shadow: 0 0 4px var(--primary-glow);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    z-index: 20;
+    pointer-events: none;
+    will-change: transform;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0;
+    /* Hide text unless it's emoji */
+}
+
+.stick-point.emoji {
+    background: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    font-size: 20px;
+    /* Default emoji size */
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+/* Stick Labels */
+.stick-labels span {
+    position: absolute;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    pointer-events: none;
+    letter-spacing: 1px;
+}
+
+.label-top {
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.label-bottom {
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.label-left {
+    left: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.label-right {
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+/* Movable Labels (Device & Mode) */
+.movable-label {
+    position: absolute;
+    font-size: 14px;
+    /* default */
+    font-weight: 700;
+    color: var(--text-color);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    pointer-events: none;
+    white-space: nowrap;
+    transform: translate(-50%, -50%);
+    z-index: 15;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+/* UI Layers */
+#ui-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+#ui-layer>* {
+    pointer-events: auto;
+}
+
+/* Debug / Info */
+.info-panel {
+    position: absolute;
+    padding: var(--spacing-sm) var(--spacing-md);
+    background: rgba(0, 0, 0, 0.6);
+    border-radius: var(--radius-full);
+    border: 1px solid var(--border-glass);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    backdrop-filter: blur(4px);
+}
+
+#debug {
+    top: 20px;
+    left: 20px;
+}
+
+#allAxes {
+    top: 20px;
+    right: 20px;
+    text-align: right;
+}
+
+#controls-hint {
+    bottom: 20px;
+    left: 20px;
+    display: flex;
+    gap: 12px;
+}
+
+#controls-hint span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.key-badge {
+    background: rgba(255, 255, 255, 0.15);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: bold;
+    color: var(--text-color);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+#controllerInfo {
+    bottom: 20px;
+    right: 20px;
+    color: var(--primary-color);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+/* --- Settings Modal --- */
+#settings-modal {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--transition-fast);
+}
+
+#settings-modal:not(.hidden) {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.settings-content {
+    width: 600px;
+    height: 500px;
+    background: #1a1a20;
+    /* fallback */
+    background: var(--bg-glass);
+    border: 1px solid var(--border-glass);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: modalSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modalSlideUp {
+    from {
+        transform: translateY(20px) scale(0.95);
+        opacity: 0;
+    }
+
+    to {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+    }
+}
+
+/* Modal Header */
+.settings-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--spacing-md) var(--spacing-lg);
+    border-bottom: 1px solid var(--border-glass);
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.settings-header h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#close-settings {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 20px;
+    cursor: pointer;
+    transition: color 0.2s;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#close-settings:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--text-color);
+}
+
+/* Tabs */
+.tabs {
+    display: flex;
+    padding: 0 var(--spacing-lg);
+    background: rgba(0, 0, 0, 0.2);
+    border-bottom: 1px solid var(--border-glass);
+    overflow-x: auto;
+}
+
+.tab-btn {
+    padding: var(--spacing-md) var(--spacing-md);
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    position: relative;
+    white-space: nowrap;
+    transition: color 0.2s;
+}
+
+.tab-btn:hover {
+    color: var(--text-color);
+}
+
+.tab-btn.active {
+    color: var(--primary-color);
+}
+
+.tab-btn.active::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: var(--primary-color);
+    box-shadow: 0 -2px 8px var(--primary-glow);
+}
+
+/* Tab Content */
+.tab-content {
+    display: none;
+    padding: var(--spacing-lg);
+    overflow-y: auto;
+    flex: 1;
+}
+
+.tab-content.active {
+    display: block;
+    animation: fadeIn 0.2s ease;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(5px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.2);
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.3);
+}
+
+/* Form Elements */
+.setting-group {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--spacing-md);
+    padding-bottom: var(--spacing-sm);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.setting-group:last-child {
+    border-bottom: none;
+}
+
+.setting-group label {
+    font-size: 13px;
+    color: var(--text-color);
+    flex: 1;
+}
+
+input[type="text"],
+input[type="number"],
+select {
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid var(--border-glass);
+    color: var(--text-color);
+    border-radius: var(--radius-sm);
+    padding: 6px 10px;
+    font-size: 13px;
+    outline: none;
+    transition: all 0.2s;
+}
+
+input[type="text"]:focus,
+input[type="number"]:focus,
+select:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 2px rgba(0, 255, 255, 0.1);
+}
+
+/* Range Slider */
+input[type=range] {
+    -webkit-appearance: none;
+    width: 140px;
+    background: transparent;
+}
+
+input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    height: 16px;
+    width: 16px;
+    border-radius: 50%;
+    background: var(--text-color);
+    cursor: pointer;
+    margin-top: -6px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+    transition: transform 0.1s;
+}
+
+input[type=range]::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
+    background: var(--primary-color);
+}
+
+input[type=range]::-webkit-slider-runnable-track {
+    width: 100%;
+    height: 4px;
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 2px;
+}
+
+/* Checkbox */
+input[type="checkbox"] {
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    background: rgba(0, 0, 0, 0.4);
+    border: 2px solid var(--border-glass);
+    border-radius: 4px;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.2s;
+}
+
+input[type="checkbox"]:checked {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+}
+
+input[type="checkbox"]:checked::after {
+    content: '✓';
+    position: absolute;
+    color: #000;
+    font-size: 14px;
+    font-weight: bold;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+/* Color Input */
+/* Color Input (New Custom) */
+.color-picker-custom {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(0, 0, 0, 0.3);
+    padding: 2px 4px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-glass);
+}
+
+.color-picker-custom input[type="text"] {
+    background: none;
+    border: none;
+    padding: 2px 4px;
+    font-family: monospace;
+    width: 60px;
+    color: var(--text-color);
+    text-transform: uppercase;
+}
+
+.color-picker-custom input[type="text"]:focus {
+    box-shadow: none;
+}
+
+.color-sample {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.color-picker-custom.small .color-sample {
+    width: 16px;
+    height: 16px;
+}
+
+/* Buttons */
+.preset-buttons,
+.button-group {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+button.preset-btn,
+button#calibration-btn {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid var(--border-glass);
+    color: var(--text-muted);
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 12px;
+}
+
+button.preset-btn:hover,
+button#calibration-btn:hover {
+    background: rgba(255, 255, 255, 0.2);
+    color: var(--text-color);
+}
+
+button.preset-btn.active,
+button#calibration-btn.active {
+    background: var(--primary-color);
+    color: #000;
+    font-weight: bold;
+    box-shadow: 0 0 10px var(--primary-glow);
+    border-color: var(--primary-color);
+}
+
+.reset-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    opacity: 0.5;
+    font-size: 14px;
+    margin-left: 8px;
+    transition: 0.2s;
+}
+
+.reset-btn:hover {
+    opacity: 1;
+    transform: rotate(90deg);
+    color: var(--primary-color);
+}
+
+/* Calibration Display */
+.calibration-display {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px dashed var(--border-glass);
+    padding: var(--spacing-md);
+    margin-top: var(--spacing-md);
+    border-radius: var(--radius-md);
+}
+
+/* Helpers */
+.hidden {
+    display: none !important;
+}
+
+.clean-view #ui-layer {
+    visibility: hidden;
+}
+
+/* Language Switcher in Settings Header */
+.lang-switch-container {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+    margin-right: 16px;
+    background: rgba(0, 0, 0, 0.3);
+    padding: 2px;
+    border-radius: var(--radius-sm);
+}
+
+.lang-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 11px;
+    padding: 4px 8px;
+    cursor: pointer;
+    border-radius: 2px;
+}
+
+.lang-btn.active {
+    background: var(--primary-color);
+    color: #000;
+    font-weight: bold;
+}
+
+
+/* Vertical Label Settings */
+.vertical-label-group {
+    flex: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.v-label-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.v-label-row span {
+    width: 40px;
+    font-size: 11px;
+    color: var(--text-muted);
+    text-align: right;
+}
+
+.v-label-row input {
+    flex: 1;
+}
+
+/* Clean View - Hide UI Layer completely */
+body.clean-view #ui-layer {
+    display: none !important;
+}
+
+/* Ensure Overlay Layer remains visible */
+/* Use absolute positioning to ensure it stays on top even if UI invalidates layout */
+body.clean-view #overlay-layer {
+    display: block !important;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1000;
+    pointer-events: none;
+    /* Let clicks pass through */
+    visibility: visible !important;
+}
+
+/* Clean View - Hide Settings Modal if open */
+body.clean-view #settings-modal {
+    display: none !important;
+}
