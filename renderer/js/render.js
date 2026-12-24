@@ -136,6 +136,8 @@ const Render = {
         const maxLength = Math.max(1, Math.floor(Number(settings.trails.length) || 20));
 
         const addToHistory = (history, pos) => {
+            const last = history[history.length - 1];
+            if (last && Math.abs(last.x - pos.x) < 0.01 && Math.abs(last.y - pos.y) < 0.01) return;
             if (history.length >= maxLength) {
                 const reusedPos = history.shift();
                 reusedPos.x = pos.x;

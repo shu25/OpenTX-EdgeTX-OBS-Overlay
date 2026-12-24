@@ -1,5 +1,6 @@
 const defaultSettings = {
     preset: 'default',
+    lang: 'ja',
     visuals: {
         bgColor: '#0f0f12',
         stickColor: '#ffffff',
@@ -13,7 +14,7 @@ const defaultSettings = {
         showFrame: true,
         crosshairColor: '#FFFFFF',
         frameColor: '#FFFFFF',
-        backgroundEnabled: true,
+        backgroundEnabled: false, // overlay default: transparent
         stickBgEnabled: true,
         stickBgColor: '#ffffff',
         stickBgOpacity: 0.1,
@@ -26,9 +27,8 @@ const defaultSettings = {
         stickEmoji: '🌺'
     },
     layout: {
-        spacing: 20,
-        leftPos: 35,
-        rightPos: 65,
+        spacing: 30,
+        offset: 0,
         verticalPos: 50,
         scale: 1.0,
         deviceLabel: { enabled: false, x: 50, y: 20, size: 24 },
@@ -46,7 +46,8 @@ const defaultSettings = {
         invertRy: true,
         smoothing: 0.1,
         mapping: { lx: 3, ly: 2, rx: 0, ry: 1 },
-        source: 'gamepad'
+        source: 'gamepad',
+        deadzone: 0.05
     }
 };
 
@@ -75,32 +76,73 @@ const presets = {
 
 let currentSettings = JSON.parse(JSON.stringify(defaultSettings));
 
-function loadSettings() {
-    const saved = localStorage.getItem('stickOverlaySettings');
-    if (saved) {
-        try {
-            const parsed = JSON.parse(saved);
-            currentSettings = {
-                ...defaultSettings,
-                ...parsed,
-                visuals: {
-                    ...defaultSettings.visuals,
-                    ...parsed.visuals,
-                    labelTexts: {
-                        left: { ...defaultSettings.visuals.labelTexts.left, ...(parsed.visuals?.labelTexts?.left || {}) },
-                        right: { ...defaultSettings.visuals.labelTexts.right, ...(parsed.visuals?.labelTexts?.right || {}) }
-                    }
-                },
-                layout: { ...defaultSettings.layout, ...parsed.layout },
-                trails: { ...defaultSettings.trails, ...parsed.trails },
-                input: { ...defaultSettings.input, ...parsed.input }
-            };
-        } catch (error) {
-            console.warn('Failed to load saved settings. Falling back to defaults.', error);
-            localStorage.removeItem('stickOverlaySettings');
-        }
+function isPlainObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+
+// Deep-merge saved settings over defaults, keeping only values whose type
+// matches the default. A corrupt/old save can no longer crash startup.
+function mergeSettings(defaults, saved) {
+    if (!isPlainObject(saved)) return JSON.parse(JSON.stringify(defaults));
+    const out = {};
+    for (const key of Object.keys(defaults)) {
+        const d = defaults[key];
+        const v = saved[key];
+        if (isPlainObject(d)) out[key] = mergeSettings(d, isPlainObject(v) ? v : {});
+        else if (typeof d === 'number') out[key] = Number.isFinite(v) ? v : d;
+        else if (typeof d === 'boolean') out[key] = typeof v === 'boolean' ? v : d;
+        else if (typeof d === 'string') out[key] = typeof v === 'string' ? v : d;
+        else out[key] = d;
     }
-    applySettings();
+    return out;
+}
+
+function clampNum(v, min, max, fallback) {
+    return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+}
+
+function sanitizeSettings() {
+    const s = currentSettings, d = defaultSettings;
+    if (!presets[s.preset] && s.preset !== 'custom') s.preset = d.preset;
+    if (s.lang !== 'ja' && s.lang !== 'en') s.lang = d.lang;
+    if (!['circle', 'square', 'diamond', 'emoji', 'filled'].includes(s.visuals.stickShape)) s.visuals.stickShape = d.visuals.stickShape;
+    s.visuals.stickSize = clampNum(s.visuals.stickSize, 5, 50, d.visuals.stickSize);
+    s.visuals.frameRoundness = clampNum(s.visuals.frameRoundness, 0, 50, d.visuals.frameRoundness);
+    s.visuals.stickBgOpacity = clampNum(s.visuals.stickBgOpacity, 0, 1, d.visuals.stickBgOpacity);
+    s.layout.spacing = clampNum(s.layout.spacing, 0, 100, d.layout.spacing);
+    s.layout.offset = clampNum(s.layout.offset, -50, 50, d.layout.offset);
+    s.layout.verticalPos = clampNum(s.layout.verticalPos, 0, 100, d.layout.verticalPos);
+    s.layout.scale = clampNum(s.layout.scale, 0.5, 2, d.layout.scale);
+    for (const lbl of [s.layout.deviceLabel, s.layout.modeLabel]) {
+        lbl.x = clampNum(lbl.x, 0, 100, 50);
+        lbl.y = clampNum(lbl.y, 0, 100, 50);
+        lbl.size = clampNum(lbl.size, 10, 100, 24);
+    }
+    s.trails.length = clampNum(s.trails.length, 1, 200, d.trails.length);
+    s.trails.width = clampNum(s.trails.width, 1, 20, d.trails.width);
+    s.input.smoothing = clampNum(s.input.smoothing, 0, 0.95, d.input.smoothing);
+    s.input.deadzone = clampNum(s.input.deadzone, 0, 0.9, d.input.deadzone);
+    for (const k of ['lx', 'ly', 'rx', 'ry']) {
+        s.input.mapping[k] = Math.round(clampNum(s.input.mapping[k], 0, 10, d.input.mapping[k]));
+    }
+    if (s.input.source !== 'gamepad') s.input.source = 'gamepad';
+}
+
+function loadSettings() {
+    try {
+        const saved = localStorage.getItem('stickOverlaySettings');
+        if (saved) currentSettings = mergeSettings(defaultSettings, JSON.parse(saved));
+    } catch (error) {
+        console.warn('Failed to load saved settings. Falling back to defaults.', error);
+        try { localStorage.removeItem('stickOverlaySettings'); } catch (e) { /* ignore */ }
+        currentSettings = JSON.parse(JSON.stringify(defaultSettings));
+    }
+    sanitizeSettings();
+    try {
+        applySettings();
+    } catch (error) {
+        console.error('applySettings failed; resetting to defaults.', error);
+        currentSettings = JSON.parse(JSON.stringify(defaultSettings));
+        applySettings();
+    }
 }
 
 function updateMappingFromPreset(presetName) {
@@ -116,8 +158,13 @@ function updateMappingFromPreset(presetName) {
 }
 
 function saveSettings() {
-    localStorage.setItem('stickOverlaySettings', JSON.stringify(currentSettings));
-    applySettings();
+    sanitizeSettings();
+    applySettings(); // normalizes colors etc. before persisting
+    try {
+        localStorage.setItem('stickOverlaySettings', JSON.stringify(currentSettings));
+    } catch (e) {
+        console.warn('Failed to save settings.', e);
+    }
 }
 
 function normalizeHexColor(value, fallback) {
@@ -133,10 +180,13 @@ function applySettings() {
     currentSettings.visuals.stickBgColor = normalizeHexColor(currentSettings.visuals.stickBgColor, defaultSettings.visuals.stickBgColor);
     currentSettings.trails.color = normalizeHexColor(currentSettings.trails.color, defaultSettings.trails.color);
 
+    const bgLayer = document.getElementById('background-layer');
     if (currentSettings.visuals.backgroundEnabled) {
         document.body.style.backgroundColor = currentSettings.visuals.bgColor;
+        if (bgLayer) bgLayer.style.display = '';
     } else {
         document.body.style.backgroundColor = 'transparent';
+        if (bgLayer) bgLayer.style.display = 'none';
     }
 
     document.documentElement.style.setProperty('--glow-color', currentSettings.visuals.glowColor);
@@ -168,6 +218,8 @@ function applySettings() {
         } else {
             el.innerText = '';
             el.classList.remove('emoji');
+            el.style.border = '';
+            el.style.fontSize = '';
         }
     });
 
@@ -315,12 +367,8 @@ function applySettings() {
     let spacing = currentSettings.layout.spacing;
     let offset = currentSettings.layout.offset;
 
-    if (spacing === undefined || offset === undefined) {
-        spacing = 30;
-        offset = 0;
-        currentSettings.layout.spacing = spacing;
-        currentSettings.layout.offset = offset;
-    }
+    if (!Number.isFinite(spacing)) spacing = currentSettings.layout.spacing = defaultSettings.layout.spacing;
+    if (!Number.isFinite(offset)) offset = currentSettings.layout.offset = defaultSettings.layout.offset;
 
     const vPos = currentSettings.layout.verticalPos !== undefined ? currentSettings.layout.verticalPos : 50;
 
@@ -338,7 +386,7 @@ function applySettings() {
         rightStick.style.transform = `translate(-50%, -50%) scale(${scale})`;
     }
 
-    updateSettingsUI();
+    if (typeof updateSettingsUI === 'function') updateSettingsUI();
     if (window.Render && window.Render.updateLayout) {
         window.Render.updateLayout();
     }
@@ -347,6 +395,14 @@ function applySettings() {
 window.Settings = {
     get: () => currentSettings,
     set: (key, value) => {
+        const parts = String(key).split('.');
+        let obj = currentSettings;
+        for (let i = 0; i < parts.length - 1; i++) {
+            if (!isPlainObject(obj[parts[i]])) return;
+            obj = obj[parts[i]];
+        }
+        obj[parts[parts.length - 1]] = value;
+        saveSettings();
     },
     save: saveSettings,
     load: loadSettings,

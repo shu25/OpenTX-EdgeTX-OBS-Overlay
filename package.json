@@ -1,6 +1,6 @@
 {
   "name": "stick-overlay-fx",
-  "version": "1.0.0",
+  "version": "6.0.0",
   "description": "Controller Stick Overlay with FX",
   "main": "main.js",
   "scripts": {
@@ -14,15 +14,14 @@
     "controller",
     "gamepad"
   ],
-  "author": "User",
+  "author": "tana25",
   "license": "MIT",
   "devDependencies": {
     "electron": "^28.3.3",
-    "electron-builder": "^24.13.3",
-    "electron-packager": "^17.1.2"
+    "electron-builder": "^24.13.3"
   },
   "build": {
-    "appId": "com.example.stickoverlayfx",
+    "appId": "work.shutee25.stickoverlay",
     "win": {
       "target": "nsis",
       "signAndEditExecutable": false
@@ -36,6 +35,8 @@
       "preload.js",
       "renderer/**/*",
       "package.json"
-    ]
-  }
+    ],
+    "productName": "Stick Overlay V6"
+  },
+  "productName": "Stick Overlay V6"
 }

@@ -37,6 +37,8 @@ const UI = {
             stick_spacing: "Stick Spacing",
             center_offset: "Center Offset",
             scale: "Scale",
+            dashed_crosshair: "Dashed Crosshair",
+            show_labels: "Show Labels",
             left_pos_x: "Left Stick X",
             right_pos_x: "Right Stick X",
             vertical_pos: "Vertical Pos",
@@ -109,6 +111,10 @@ const UI = {
             trail_width: "太さ",
             trail_fade: "フェード",
             scale: "スケール",
+            stick_spacing: "スティック間隔",
+            center_offset: "中心オフセット",
+            dashed_crosshair: "破線の十字線",
+            show_labels: "ラベルを表示",
             left_pos_x: "左スティック位置(X)",
             right_pos_x: "右スティック位置(X)",
             vertical_pos: "垂直位置",
@@ -155,7 +161,14 @@ const UI = {
         this.setupKeyboardNav();
         this.bindSettings();
         this.bindLanguageSwitcher();
-        this.updateLanguage('ja'); // Init language
+        const savedLang = window.Settings.get().lang;
+        this.updateLanguage(savedLang === 'en' ? 'en' : 'ja');
+        document.querySelectorAll('.lang-btn').forEach(b =>
+            b.classList.toggle('active', b.dataset.lang === this.currentLang));
+        if (window.electronAPI && window.electronAPI.onToggleSettings) {
+            window.electronAPI.onToggleSettings(() => this.toggleSettings());
+        }
+        this.syncSettingsUI();
 
         document.getElementById('close-settings').addEventListener('click', () => {
             this.toggleSettings(false);
@@ -175,6 +188,8 @@ const UI = {
             btn.addEventListener('click', () => {
                 const lang = btn.dataset.lang;
                 this.updateLanguage(lang);
+                window.Settings.get().lang = lang;
+                window.Settings.save();
 
                 // Update active state
                 langBtns.forEach(b => b.classList.remove('active'));
@@ -222,14 +237,11 @@ const UI = {
 
         if (newState) {
             modal.classList.add('hidden');
-            if (window.electronAPI) {
-                window.electronAPI.setIgnoreMouseEvents(true, { forward: true });
-            }
+            if (window.electronAPI) window.electronAPI.setSettingsOpen(false);
         } else {
+            document.body.classList.remove('clean-view');
             modal.classList.remove('hidden');
-            if (window.electronAPI) {
-                window.electronAPI.setIgnoreMouseEvents(false);
-            }
+            if (window.electronAPI) window.electronAPI.setSettingsOpen(true);
             this.focusFirstElement();
         }
     },
@@ -250,18 +262,29 @@ const UI = {
 
     setupKeyboardNav: function () {
         document.addEventListener('keydown', (e) => {
-            if (e.key === 's' || e.key === 'S') {
-                if (document.activeElement.tagName !== 'INPUT' || document.activeElement.type !== 'text') {
-                    e.preventDefault();
-                    this.toggleSettings();
-                    return;
-                }
+            if (e.repeat) return;
+            const tag = document.activeElement && document.activeElement.tagName;
+            const inField = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
+            if ((e.ctrlKey || e.metaKey) && (e.key === 'q' || e.key === 'Q')) {
+                window.close();
+                return;
             }
-            if (e.key === 'c' || e.key === 'C') {
-                if (document.activeElement.tagName !== 'INPUT' || document.activeElement.type !== 'text') {
-                    document.body.classList.toggle('clean-view');
-                    return;
-                }
+            if (e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+C/S etc. must not misfire
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('settings-modal');
+                if (modal && !modal.classList.contains('hidden')) this.toggleSettings(false);
+                return;
+            }
+            if ((e.key === 's' || e.key === 'S') && !inField) {
+                e.preventDefault();
+                this.toggleSettings();
+                return;
+            }
+            if ((e.key === 'c' || e.key === 'C') && !inField) {
+                const entering = !document.body.classList.contains('clean-view');
+                if (entering) this.toggleSettings(false); // never leave an invisible click-blocker
+                document.body.classList.toggle('clean-view', entering);
+                return;
             }
 
             const modal = document.getElementById('settings-modal');
@@ -277,19 +300,24 @@ const UI = {
         const activeTab = document.querySelector('.tab-content.active');
         if (!activeTab) return [];
         const tabButtons = Array.from(document.querySelectorAll('.tab-btn'));
-        const contentElements = Array.from(activeTab.querySelectorAll('input, select, button'));
+        const contentElements = Array.from(activeTab.querySelectorAll('input, select, button'))
+            .filter(el => el.offsetParent !== null);
         return [...tabButtons, ...contentElements];
     },
 
     focusFirstElement: function () {
-        const focusables = this.getFocusables();
-        if (focusables.length > 0) {
-            focusables[0].focus();
-        }
+        const activeTab = document.querySelector('.tab-content.active');
+        const first = activeTab && Array.from(activeTab.querySelectorAll('input, select, button'))
+            .find(el => el.offsetParent !== null);
+        if (first) first.focus();
     },
 
     handleNavigation: function (e) {
+        const tag = document.activeElement && document.activeElement.tagName;
+        if ((tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') &&
+            !document.activeElement.classList.contains('tab-btn')) return;
         const focusables = this.getFocusables();
+        if (focusables.length === 0) return;
         const currentIndex = focusables.indexOf(document.activeElement);
 
         if (e.key === 'ArrowDown') {
@@ -302,7 +330,12 @@ const UI = {
             focusables[prevIndex].focus();
         } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
             if (document.activeElement.classList.contains('tab-btn')) {
-                // Could implement tab switching with arrows here
+                e.preventDefault();
+                const tabs = Array.from(document.querySelectorAll('.tab-btn'));
+                const idx = tabs.indexOf(document.activeElement);
+                const next = tabs[(idx + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+                this.switchTab(next.dataset.tab);
+                next.focus();
             }
         }
     },
@@ -314,15 +347,16 @@ const UI = {
 
             const current = window.Settings.get();
             if (category) {
-                if (type === 'checkbox') {
-                    el.checked = current[category][key];
-                } else if (key.includes('.')) {
+                if (key.includes('.')) {
                     const parts = key.split('.');
                     let value = current[category];
                     for (let part of parts) {
                         value = value[part];
                     }
-                    el.value = value;
+                    if (type === 'checkbox') el.checked = !!value;
+                    else el.value = value;
+                } else if (type === 'checkbox') {
+                    el.checked = !!current[category][key];
                 } else {
                     el.value = current[category][key];
                 }
@@ -341,9 +375,26 @@ const UI = {
             el.addEventListener(eventType, (e) => {
                 let val;
                 if (type === 'checkbox') val = e.target.checked;
-                else if (type === 'number') val = parseInt(e.target.value) || 0;
-                else if (type === 'range') val = parseFloat(e.target.value) || 0;
-                else val = e.target.value;
+                else if (type === 'number') {
+                    val = parseInt(e.target.value, 10);
+                    if (!Number.isFinite(val)) return; // keep previous value
+                    val = Math.min(10, Math.max(0, val));
+                    e.target.value = val;
+                } else if (type === 'range') {
+                    val = parseFloat(e.target.value);
+                    if (!Number.isFinite(val)) return;
+                    const mn = parseFloat(e.target.min), mx = parseFloat(e.target.max);
+                    if (Number.isFinite(mn)) val = Math.max(mn, val);
+                    if (Number.isFinite(mx)) val = Math.min(mx, val);
+                } else if (sample) {
+                    // Color text field: only persist a complete hex color
+                    // (#RGB expands to #RRGGBB); ignore partial edits.
+                    const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(e.target.value.trim());
+                    if (!m) return;
+                    let hex = m[1];
+                    if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+                    val = '#' + hex.toLowerCase();
+                } else val = e.target.value;
 
                 // Sync sample
                 if (sample) {
@@ -363,6 +414,9 @@ const UI = {
                     }
                 } else {
                     window.Settings.get()[key] = val;
+                }
+                if (category === 'input' && (key.startsWith('mapping.') || key === 'invertLy' || key === 'invertRy')) {
+                    window.Settings.get().preset = 'custom';
                 }
                 window.Settings.save();
             });
@@ -505,7 +559,18 @@ const UI = {
     prevLx: null, prevLy: null, prevRx: null, prevRy: null,
 
     updateDebug: function (inputData) {
-        if (!inputData) return;
+        if (!inputData) {
+            const infoDiv = document.getElementById('controllerInfo');
+            if (infoDiv && this.lastControllerInfo !== '') {
+                infoDiv.textContent = 'No Controller';
+                this.lastControllerInfo = '';
+                this.prevLx = this.prevLy = this.prevRx = this.prevRy = null;
+                const axisDiv = document.getElementById('axisValues');
+                if (axisDiv) axisDiv.textContent = 'LX: 0.00 LY: 0.00 RX: 0.00 RY: 0.00';
+                this.lastDebugUpdate = '';
+            }
+            return;
+        }
         const axisDiv = document.getElementById('axisValues');
         
         // 入力値に変更があった場合のみ文字列生成処理を行う
@@ -531,10 +596,30 @@ const UI = {
             if (this.lastControllerInfo !== newInfo) {
                 infoDiv.textContent = newInfo;
                 this.lastControllerInfo = newInfo;
+                const devLabel = document.getElementById('device-label');
+                if (devLabel) devLabel.textContent = newInfo;
             }
         }
     }
 };
 
-window.updateSettingsUI = function () { };
+UI.syncSettingsUI = function () {
+    const s = window.Settings.get();
+    document.querySelectorAll('.preset-btn').forEach(b =>
+        b.classList.toggle('active', b.dataset.preset === s.preset));
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
+    setVal('map-lx', s.input.mapping.lx);
+    setVal('map-ly', s.input.mapping.ly);
+    setVal('map-rx', s.input.mapping.rx);
+    setVal('map-ry', s.input.mapping.ry);
+    setChk('invert-ly', s.input.invertLy);
+    setChk('invert-ry', s.input.invertRy);
+    setChk('bg-transparent', !s.visuals.backgroundEnabled);
+    setChk('device-label-enabled', s.layout.deviceLabel.enabled);
+    setChk('mode-label-enabled', s.layout.modeLabel.enabled);
+};
+window.updateSettingsUI = function () {
+    if (window.UI && window.UI.syncSettingsUI) window.UI.syncSettingsUI();
+};
 window.UI = UI;

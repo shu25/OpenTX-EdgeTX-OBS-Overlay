@@ -1,18 +1,25 @@
 const { app, BrowserWindow, globalShortcut, ipcMain, screen } = require("electron");
 const path = require("path");
 
-let win;
-let clickThrough = true;
+let win = null;
+// Mouse-through state is owned here only. The renderer merely reports
+// whether the settings modal is open; the effective state is the AND of
+// "user wants click-through" and "settings closed".
+let clickThroughWanted = true;
+let settingsOpen = false;
+
+function applyMouseState() {
+    if (!win || win.isDestroyed()) return;
+    const ignore = clickThroughWanted && !settingsOpen;
+    win.setIgnoreMouseEvents(ignore, { forward: true });
+}
 
 function createWindow() {
     const primaryDisplay = screen.getPrimaryDisplay();
-    const { width, height } = primaryDisplay.workAreaSize;
+    const { x, y, width, height } = primaryDisplay.bounds;
 
     win = new BrowserWindow({
-        width,
-        height,
-        x: 0,
-        y: 0,
+        width, height, x, y,
         transparent: true,
         frame: false,
         alwaysOnTop: true,
@@ -26,61 +33,78 @@ function createWindow() {
         }
     });
 
-    win.maximize();
     win.loadFile(path.join(__dirname, "renderer/index.html"));
+    applyMouseState();
 
-    // Ignore mouse events by default so the overlay is click-through.
-    win.setIgnoreMouseEvents(true, { forward: true });
+    win.on("closed", () => { win = null; settingsOpen = false; });
+}
 
-    globalShortcut.register("F1", () => {
-        clickThrough = !clickThrough;
-        win.setIgnoreMouseEvents(clickThrough, { forward: true });
-        console.log("ClickThrough:", clickThrough);
-    });
+function switchScreen(index) {
+    if (!win || win.isDestroyed()) return;
+    const displays = screen.getAllDisplays();
+    const display = displays[index];
+    if (!display) { console.log(`Screen ${index} not found`); return; }
+    if (win.isMaximized()) win.unmaximize();
+    win.setBounds(display.bounds);
+}
 
-    const switchScreen = (index) => {
-        const displays = screen.getAllDisplays();
-        if (displays[index]) {
-            const display = displays[index];
-            win.setBounds(display.bounds);
-            win.maximize();
-            console.log(`Switched to screen ${index}:`, display.bounds);
-        } else {
-            console.log(`Screen ${index} not found`);
+function registerShortcuts() {
+    const reg = (accel, fn) => {
+        if (!globalShortcut.register(accel, fn)) {
+            console.warn(`Failed to register shortcut: ${accel} (already in use?)`);
         }
     };
-
-    globalShortcut.register("F5", () => switchScreen(0));
-    globalShortcut.register("F6", () => switchScreen(1));
-    globalShortcut.register("F7", () => switchScreen(2));
-    globalShortcut.register("F8", () => switchScreen(3));
-
-    globalShortcut.register("Escape", () => {
-        app.quit();
+    // F1: toggle click-through. Turning it off also focuses the window so
+    // the S/C keys and the settings UI are reachable.
+    reg("F1", () => {
+        clickThroughWanted = !clickThroughWanted;
+        applyMouseState();
+        if (!clickThroughWanted && win && !win.isDestroyed()) win.focus();
+        console.log("ClickThrough:", clickThroughWanted);
     });
+    // Works even while another app has focus / overlay is click-through.
+    reg("CommandOrControl+Shift+S", () => {
+        if (!win || win.isDestroyed()) return;
+        win.focus();
+        win.webContents.send("toggle-settings");
+    });
+    reg("F5", () => switchScreen(0));
+    reg("F6", () => switchScreen(1));
+    reg("F7", () => switchScreen(2));
+    reg("F8", () => switchScreen(3));
+    // NOTE: Escape is intentionally NOT a global shortcut; it used to steal
+    // Esc from every other app and quit the overlay. Esc now only closes
+    // the settings modal (renderer keydown), quit is Ctrl+Q there.
+}
 
-    win.on("closed", () => {
-        win = null;
+ipcMain.on("set-settings-open", (event, open) => {
+    settingsOpen = !!open;
+    applyMouseState();
+});
+// Back-compat for older renderer builds.
+ipcMain.on("set-ignore-mouse-events", (event, ignore) => {
+    settingsOpen = !ignore;
+    applyMouseState();
+});
+
+if (!app.requestSingleInstanceLock()) {
+    app.quit();
+} else {
+    app.on("second-instance", () => {
+        if (win && !win.isDestroyed()) win.focus();
+    });
+    app.whenReady().then(() => {
+        createWindow();
+        registerShortcuts();
     });
 }
 
-ipcMain.on("set-ignore-mouse-events", (event, ignore, options) => {
-    const senderWindow = BrowserWindow.fromWebContents(event.sender);
-    if (senderWindow) {
-        senderWindow.setIgnoreMouseEvents(ignore, options);
-    }
-});
-
-app.whenReady().then(createWindow);
-
 app.on("window-all-closed", () => {
-    if (process.platform !== "darwin") {
-        app.quit();
-    }
+    if (process.platform !== "darwin") app.quit();
 });
 
 app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-        createWindow();
-    }
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
 });
+
+app.on("will-quit", () => globalShortcut.unregisterAll());

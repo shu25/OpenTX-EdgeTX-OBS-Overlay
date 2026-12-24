@@ -59,6 +59,8 @@
             <div id="controls-hint" class="info-panel">
                 <span><span class="key-badge">S</span> <span data-i18n="hint_settings">Settings</span></span>
                 <span><span class="key-badge">C</span> <span data-i18n="hint_clean">Clean View</span></span>
+                <span><span class="key-badge">F1</span> Click-through</span>
+                <span><span class="key-badge">Ctrl+Shift+S</span> <span data-i18n="hint_settings">Settings</span></span>
             </div>
 
             <div id="controllerInfo" class="info-panel">No Controller</div>
@@ -151,7 +153,7 @@
                         data-i18n="general_visuals">General Visuals</h3>
                     <div class="setting-group">
                         <label data-i18n="bg_transparent">Transparent Background</label>
-                        <input type="checkbox" id="bg-transparent">
+                        <input type="checkbox" id="bg-transparent" checked>
                     </div>
                     <div class="setting-group">
                         <label data-i18n="bg_color">Background Color</label>
@@ -170,7 +172,7 @@
                     <div class="setting-group">
                         <label data-i18n="glow_effect">Glow Effect</label>
                         <div style="display: flex; align-items: center; gap: 10px;">
-                            <input type="checkbox" id="glow-enabled">
+                            <input type="checkbox" id="glow-enabled" checked>
                             <div class="color-picker-custom small">
                                 <input type="text" id="glow-color" value="#00ffff" placeholder="#RRGGBB">
                                 <div id="glow-color-sample" class="color-sample" style="background-color: #00ffff;">
@@ -200,7 +202,7 @@
                     </div>
                     <div class="setting-group">
                         <label data-i18n="show_frame">Show Frame</label>
-                        <input type="checkbox" id="show-frame">
+                        <input type="checkbox" id="show-frame" checked>
                     </div>
                     <div class="setting-group">
                         <label data-i18n="frame_roundness">Frame Roundness</label>
@@ -229,11 +231,11 @@
                     </div>
                     <!-- Removed hidden inputs as we restored them above -->
                     <div class="setting-group">
-                        <label>Dashed Crosshair</label>
+                        <label data-i18n="dashed_crosshair">Dashed Crosshair</label>
                         <input type="checkbox" id="dashed-crosshair">
                     </div>
                     <div class="setting-group">
-                        <label>Show Labels</label>
+                        <label data-i18n="show_labels">Show Labels</label>
                         <input type="checkbox" id="show-labels" checked>
                     </div>
                 </div>
@@ -254,8 +256,8 @@
                     <div class="setting-group">
                         <label data-i18n="trail_color">Color</label>
                         <div class="color-picker-custom">
-                            <input type="text" id="trail-color" value="#00ffff" placeholder="#RRGGBB">
-                            <div id="trail-color-sample" class="color-sample" style="background-color: #00ffff;"></div>
+                            <input type="text" id="trail-color" value="#ffffff" placeholder="#RRGGBB">
+                            <div id="trail-color-sample" class="color-sample" style="background-color: #ffffff;"></div>
                         </div>
                     </div>
                     <div class="setting-group">
@@ -267,7 +269,7 @@
                     </div>
                     <div class="setting-group">
                         <label data-i18n="trail_fade">Fade Out</label>
-                        <input type="checkbox" id="trail-fade">
+                        <input type="checkbox" id="trail-fade" checked>
                     </div>
                 </div>
 
@@ -295,6 +297,7 @@
                         </div>
                     </div>
                     <div class="setting-group">
+                        <label data-i18n="vertical_pos">Vertical Pos</label>
                         <div style="display:flex; align-items:center;">
                             <input type="range" id="layout-vertical-pos" min="0" max="100" step="0.1" value="50">
                             <button class="reset-btn" data-reset="layout-vertical-pos" data-default="50">↺</button>
@@ -376,11 +379,11 @@
 
                     <div class="setting-group">
                         <label data-i18n="invert_left_y">Invert Left Y</label>
-                        <input type="checkbox" id="invert-ly">
+                        <input type="checkbox" id="invert-ly" checked>
                     </div>
                     <div class="setting-group">
                         <label data-i18n="invert_right_y">Invert Right Y</label>
-                        <input type="checkbox" id="invert-ry">
+                        <input type="checkbox" id="invert-ry" checked>
                     </div>
                     <div class="setting-group">
                         <label data-i18n="smoothing">Smoothing</label>
