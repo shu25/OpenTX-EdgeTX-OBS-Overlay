@@ -499,7 +499,7 @@ const UI = {
 
     updateDebug: function (inputData) {
         if (!inputData) return;
-        const axisDiv = document.getElementById('axisValues');
+        const axisDiv = this._axisDiv || (this._axisDiv = document.getElementById('axisValues'));
         
         // 入力値に変更があった場合のみ文字列生成処理を行う
         if (axisDiv && (
@@ -518,7 +518,7 @@ const UI = {
             }
         }
 
-        const infoDiv = document.getElementById('controllerInfo');
+        const infoDiv = this._infoDiv || (this._infoDiv = document.getElementById('controllerInfo'));
         if (infoDiv && inputData.raw) {
             const newInfo = this.cleanDeviceName(inputData.raw.id);
             if (this.lastControllerInfo !== newInfo) {

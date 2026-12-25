@@ -81,7 +81,8 @@ body {
     border: 1px solid var(--border-glass);
     /* box-shadow: 0 0 20px rgba(0, 0, 0, 0.2); Removed haze */
     /* backdrop-filter: blur(2px); Removed haze */
-    transition: transform var(--transition-fast);
+    /* No transform transition: layout changes must land instantly,
+       otherwise the trail center lags the stick while it animates. */
 }
 
 .stick-cross {

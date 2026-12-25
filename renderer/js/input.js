@@ -14,7 +14,7 @@ const Input = {
                 this.gamepadIndex = e.gamepad.index;
                 this.resetSmoothing();
             }
-            document.getElementById("noController").style.display = "none";
+            (this._noCtrl || (this._noCtrl = document.getElementById("noController"))).style.display = "none";
         });
 
         window.addEventListener("gamepaddisconnected", (e) => {
@@ -36,7 +36,7 @@ const Input = {
     },
 
     showNoController: function () {
-        const noCtrl = document.getElementById("noController");
+        const noCtrl = (this._noCtrl || (this._noCtrl = document.getElementById("noController")));
         if (!noCtrl) return;
         noCtrl.style.display = "block";
         const messageEl = noCtrl.querySelector("div");
@@ -105,7 +105,7 @@ const Input = {
             for (let i = 0; i < gamepads.length; i++) {
                 if (gamepads[i]) {
                     this.gamepadIndex = i;
-                    document.getElementById("noController").style.display = "none";
+                    (this._noCtrl || (this._noCtrl = document.getElementById("noController"))).style.display = "none";
                     break;
                 }
             }

@@ -11,14 +11,14 @@ const Input = {
         window.addEventListener("gamepadconnected", (e) => {
             console.log("Gamepad connected at index %d: %s.", e.gamepad.index, e.gamepad.id);
             this.gamepadIndex = e.gamepad.index;
-            document.getElementById('noController').style.display = 'none';
+            (this._noCtrl || (this._noCtrl = document.getElementById('noController'))).style.display = 'none';
         });
 
         window.addEventListener("gamepaddisconnected", (e) => {
             console.log("Gamepad disconnected from index %d.", e.gamepad.index);
             if (this.gamepadIndex === e.gamepad.index) {
                 this.gamepadIndex = null;
-                document.getElementById('noController').style.display = 'block';
+                (this._noCtrl || (this._noCtrl = document.getElementById('noController'))).style.display = 'block';
             }
         });
     },
@@ -65,7 +65,7 @@ const Input = {
             for (let i = 0; i < gamepads.length; i++) {
                 if (gamepads[i]) {
                     this.gamepadIndex = i;
-                    document.getElementById('noController').style.display = 'none';
+                    (this._noCtrl || (this._noCtrl = document.getElementById('noController'))).style.display = 'none';
                     break;
                 }
             }
