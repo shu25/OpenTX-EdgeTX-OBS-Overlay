@@ -109,18 +109,22 @@ const Render = {
     },
 
     updateTrails: function (leftPos, rightPos, settings) {
-        const maxLength = parseInt(settings.trails.length) || 20;
+        const maxLength = Math.max(1, Math.floor(Number(settings.trails.length) || 20));
+        const now = performance.now();
+        // length は 60fps 換算の保持フレーム数として寿命(ms)に変換する。
+        // 個数だけで管理すると、スティック静止時に新しい点が増えず
+        // 古い軌跡が残り続ける。時刻で失効させれば止めた後も消える。
+        const lifetimeMs = Math.max(120, maxLength * (1000 / 60));
 
         const addToHistory = (history, pos) => {
-            if (history.length >= maxLength) {
-                const reusedPos = history.shift();
-                reusedPos.x = pos.x;
-                reusedPos.y = pos.y;
-                history.push(reusedPos);
-            } else {
-                history.push({ x: pos.x, y: pos.y });
+            const last = history[history.length - 1];
+            if (!last || Math.abs(last.x - pos.x) >= 0.01 || Math.abs(last.y - pos.y) >= 0.01) {
+                history.push({ x: pos.x, y: pos.y, t: now });
             }
             while (history.length > maxLength) {
+                history.shift();
+            }
+            while (history.length && now - history[0].t > lifetimeMs) {
                 history.shift();
             }
         };
@@ -128,81 +132,96 @@ const Render = {
         addToHistory(this.trailHistory.left, leftPos);
         addToHistory(this.trailHistory.right, rightPos);
 
-        const hex = settings.trails.color.replace('#', '');
+        const color = /^#[0-9a-f]{6}$/i.test(settings.trails.color) ? settings.trails.color : '#FFFFFF';
+        const hex = color.replace('#', '');
         const r = parseInt(hex.substring(0, 2), 16);
         const g = parseInt(hex.substring(2, 4), 16);
         const b = parseInt(hex.substring(4, 6), 16);
-        const rgbColor = `rgb(${r}, ${g}, ${b})`;
 
-        const steps = maxLength < 30 ? 10 : maxLength < 80 ? 7 : 5;
-
-        const drawTrail = (history) => {
-            if (history.length < 2) return;
-
-            const lineWidth = settings.trails.width;
-            this.ctx.lineCap = 'round';
-            this.ctx.lineJoin = 'round';
-
-            if (settings.trails.fade) {
-                const histLen = history.length;
-
-                for (let i = 0; i < histLen - 1; i++) {
-                    const progress = i / histLen;
-                    const alpha = progress * progress * progress;
-
-                    this.ctx.globalAlpha = alpha;
-                    this.ctx.lineWidth = lineWidth;
-                    this.ctx.strokeStyle = rgbColor;
-
-                    const p0 = history[Math.max(0, i - 1)];
-                    const p1 = history[i];
-                    const p2 = history[i + 1];
-                    const p3 = history[Math.min(histLen - 1, i + 2)];
-
-                    this.ctx.beginPath();
-                    this.ctx.moveTo(p1.x, p1.y);
-
-                    for (let s = 1; s <= steps; s++) {
-                        const t = s / steps;
-                        this.catmullRomPoint(p0, p1, p2, p3, t, this.posCache.point);
-                        this.ctx.lineTo(this.posCache.point.x, this.posCache.point.y);
-                    }
-
-                    this.ctx.stroke();
-                }
-
-                this.ctx.globalAlpha = 1.0;
-            } else {
-                const histLen = history.length;
-
-                this.ctx.beginPath();
-                this.ctx.moveTo(history[0].x, history[0].y);
-
-                for (let i = 0; i < histLen - 1; i++) {
-                    const p0 = history[Math.max(0, i - 1)];
-                    const p1 = history[i];
-                    const p2 = history[i + 1];
-                    const p3 = history[Math.min(histLen - 1, i + 2)];
-
-                    for (let s = 1; s <= steps; s++) {
-                        const t = s / steps;
-                        this.catmullRomPoint(p0, p1, p2, p3, t, this.posCache.point);
-                        this.ctx.lineTo(this.posCache.point.x, this.posCache.point.y);
-                    }
-                }
-
-                this.ctx.lineWidth = lineWidth;
-                this.ctx.strokeStyle = settings.trails.color;
-                this.ctx.shadowBlur = 10;
-                this.ctx.shadowColor = settings.trails.color;
-                this.ctx.stroke();
-                this.ctx.shadowBlur = 0;
+        // 年齢からアルファを決める。remain: 1=最新, 0=失効
+        const alphaAt = (t) => {
+            const remain = 1 - (now - t) / lifetimeMs;
+            if (remain <= 0) return 0;
+            if (!settings.trails.fade) {
+                // フェード無効でも末尾だけ短く落としてポップ消去を避ける
+                return Math.min(1, remain / 0.15);
             }
+            return remain * remain;
         };
 
-        drawTrail(this.trailHistory.left);
-        drawTrail(this.trailHistory.right);
+        const drawTrail = (history, widthScale, alphaScale) => {
+            const histLen = history.length;
+            if (histLen < 2) return;
+
+            const lineWidth = Math.max(1, Number(settings.trails.width) || 4);
+            const ctx = this.ctx;
+            ctx.save();
+            // round cap は継ぎ目で二重描画になり粒状の濃淡が出るため butt cap。
+            // 楔形の隙間は各サブセグメント終端を少し伸ばして埋める。
+            ctx.lineCap = 'butt';
+            ctx.lineJoin = 'round';
+
+            const ptA = { x: 0, y: 0 };
+            const ptB = { x: 0, y: 0 };
+
+            for (let i = 0; i < histLen - 1; i++) {
+                const p0 = history[Math.max(0, i - 1)];
+                const p1 = history[i];
+                const p2 = history[i + 1];
+                const p3 = history[Math.min(histLen - 1, i + 2)];
+
+                const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+                // 距離に応じて分割。アルファをサブセグメント単位で補間するので
+                // セグメント境界の段差（バンディング）が出ない。
+                const steps = Math.max(2, Math.min(10, Math.ceil(dist / 3)));
+
+                for (let s = 0; s < steps; s++) {
+                    const t0 = s / steps;
+                    const t1 = (s + 1) / steps;
+                    const tMid = p1.t + (p2.t - p1.t) * ((s + 0.5) / steps);
+                    const alpha = alphaAt(tMid) * alphaScale;
+                    if (alpha <= 0.003) continue;
+
+                    this.catmullRomPoint(p0, p1, p2, p3, t0, ptA);
+                    this.catmullRomPoint(p0, p1, p2, p3, t1, ptB);
+
+                    const remain = Math.max(0, 1 - (now - tMid) / lifetimeMs);
+                    const w = lineWidth * widthScale * (0.35 + 0.65 * remain);
+                    const dx = ptB.x - ptA.x;
+                    const dy = ptB.y - ptA.y;
+                    const len = Math.hypot(dx, dy) || 1;
+                    const ext = w * 0.5;
+
+                    ctx.beginPath();
+                    ctx.moveTo(ptA.x, ptA.y);
+                    ctx.lineTo(ptB.x + (dx / len) * ext, ptB.y + (dy / len) * ext);
+                    ctx.lineWidth = w;
+                    ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
+                    ctx.stroke();
+                }
+            }
+
+            // 先端の丸み（butt cap の平らな頭を隠す）
+            const head = history[histLen - 1];
+            const headAlpha = alphaAt(head.t) * alphaScale;
+            if (headAlpha > 0.003) {
+                ctx.beginPath();
+                ctx.arc(head.x, head.y, (lineWidth * widthScale) / 2, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${headAlpha.toFixed(3)})`;
+                ctx.fill();
+            }
+
+            ctx.restore();
+        };
+
+        // shadowBlur はセグメント毎に掛けると重くフレーム落ちの原因になるため、
+        // 太く薄い線を下に敷く方式でグロー代わりにする
+        drawTrail(this.trailHistory.left, 2.4, 0.10);
+        drawTrail(this.trailHistory.right, 2.4, 0.10);
+        drawTrail(this.trailHistory.left, 1, 1);
+        drawTrail(this.trailHistory.right, 1, 1);
     }
+
 };
 
 window.Render = Render;

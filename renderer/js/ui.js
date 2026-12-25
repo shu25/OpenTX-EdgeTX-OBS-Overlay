@@ -558,6 +558,15 @@ const UI = {
     lastControllerInfo: '',
     prevLx: null, prevLy: null, prevRx: null, prevRy: null,
 
+    // Gamepad.id の "(Vendor: xxxx Product: yyyy)" や Firefox 形式の
+    // "xxxx-yyyy-" 接頭辞は表示に不要なので落とす
+    cleanDeviceName: function (id) {
+        return String(id || '')
+            .replace(/\s*\((?:Vendor|VID)[^)]*\)\s*$/i, '')
+            .replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i, '')
+            .trim();
+    },
+
     updateDebug: function (inputData) {
         if (!inputData) {
             const infoDiv = document.getElementById('controllerInfo');
@@ -592,7 +601,7 @@ const UI = {
 
         const infoDiv = document.getElementById('controllerInfo');
         if (infoDiv && inputData.raw) {
-            const newInfo = inputData.raw.id;
+            const newInfo = this.cleanDeviceName(inputData.raw.id);
             if (this.lastControllerInfo !== newInfo) {
                 infoDiv.textContent = newInfo;
                 this.lastControllerInfo = newInfo;
