@@ -39,7 +39,12 @@ const defaultSettings = {
         length: 20,
         width: 4,
         fade: true,
-        color: '#FFFFFF'
+        color: '#FFFFFF',
+        fadeCurve: 'ease', // 'linear' | 'ease' (remain^2) | 'exp' (remain^3)
+        lifetime: 0,       // ms; 0 = derive from length (frames at 60fps)
+        smoothness: 0.5,   // 0..1 resample density + spline tension
+        glow: 0.3,         // glow pass alpha 0..1 (0 = no glow)
+        taper: 0.65        // width taper toward the tail 0..1
     },
     input: {
         invertLy: true,
@@ -118,6 +123,11 @@ function sanitizeSettings() {
     }
     s.trails.length = clampNum(s.trails.length, 1, 200, d.trails.length);
     s.trails.width = clampNum(s.trails.width, 1, 20, d.trails.width);
+    if (!['linear', 'ease', 'exp'].includes(s.trails.fadeCurve)) s.trails.fadeCurve = d.trails.fadeCurve;
+    s.trails.lifetime = clampNum(s.trails.lifetime, 0, 5000, d.trails.lifetime);
+    s.trails.smoothness = clampNum(s.trails.smoothness, 0, 1, d.trails.smoothness);
+    s.trails.glow = clampNum(s.trails.glow, 0, 1, d.trails.glow);
+    s.trails.taper = clampNum(s.trails.taper, 0, 1, d.trails.taper);
     s.input.smoothing = clampNum(s.input.smoothing, 0, 0.95, d.input.smoothing);
     s.input.deadzone = clampNum(s.input.deadzone, 0, 0.9, d.input.deadzone);
     for (const k of ['lx', 'ly', 'rx', 'ry']) {
@@ -406,6 +416,7 @@ window.Settings = {
     },
     save: saveSettings,
     load: loadSettings,
+    apply: applySettings, // re-apply without persisting (OBS params)
     updateMappingFromPreset: updateMappingFromPreset,
     presets: presets
 };

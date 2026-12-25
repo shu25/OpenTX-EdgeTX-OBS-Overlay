@@ -39,7 +39,12 @@ const defaultSettings = {
         length: 20,
         width: 4,
         fade: true,
-        color: '#FFFFFF'
+        color: '#FFFFFF',
+        fadeCurve: 'ease', // 'linear' | 'ease' (remain^2) | 'exp' (remain^3)
+        lifetime: 0,       // ms; 0 = derive from length (frames at 60fps)
+        smoothness: 0.5,   // 0..1 resample density + spline tension
+        glow: 0.3,         // glow pass alpha 0..1 (0 = no glow)
+        taper: 0.65        // width taper toward the tail 0..1
     },
     input: {
         invertLy: true,

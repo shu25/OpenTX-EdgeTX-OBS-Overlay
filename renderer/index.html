@@ -271,6 +271,42 @@
                         <label data-i18n="trail_fade">Fade Out</label>
                         <input type="checkbox" id="trail-fade" checked>
                     </div>
+                    <div class="setting-group">
+                        <label data-i18n="trail_fade_curve">Fade Curve</label>
+                        <select id="trail-fade-curve">
+                            <option value="linear">Linear</option>
+                            <option value="ease" selected>Ease (x²)</option>
+                            <option value="exp">Exp (x³)</option>
+                        </select>
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="trail_lifetime">Fade Time (ms, 0=auto)</label>
+                        <div style="display:flex; align-items:center;">
+                            <input type="range" id="trail-lifetime" min="0" max="3000" step="10" value="0">
+                            <button class="reset-btn" data-reset="trail-lifetime" data-default="0">↺</button>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="trail_smoothness">Smoothness</label>
+                        <div style="display:flex; align-items:center;">
+                            <input type="range" id="trail-smoothness" min="0" max="1" step="0.01" value="0.5">
+                            <button class="reset-btn" data-reset="trail-smoothness" data-default="0.5">↺</button>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="trail_glow">Glow</label>
+                        <div style="display:flex; align-items:center;">
+                            <input type="range" id="trail-glow" min="0" max="1" step="0.01" value="0.3">
+                            <button class="reset-btn" data-reset="trail-glow" data-default="0.3">↺</button>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label data-i18n="trail_taper">Width Taper</label>
+                        <div style="display:flex; align-items:center;">
+                            <input type="range" id="trail-taper" min="0" max="1" step="0.01" value="0.65">
+                            <button class="reset-btn" data-reset="trail-taper" data-default="0.65">↺</button>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Tab: Layout -->

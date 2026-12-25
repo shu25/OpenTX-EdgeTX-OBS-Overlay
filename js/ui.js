@@ -34,6 +34,11 @@ const UI = {
             trail_color: "Color",
             trail_width: "Width",
             trail_fade: "Fade Out",
+            trail_fade_curve: "Fade Curve",
+            trail_lifetime: "Fade Time (ms, 0=auto)",
+            trail_smoothness: "Smoothness",
+            trail_glow: "Glow",
+            trail_taper: "Width Taper",
             stick_spacing: "Stick Spacing",
             center_offset: "Center Offset",
             scale: "Scale",
@@ -102,6 +107,11 @@ const UI = {
             trail_color: "色",
             trail_width: "太さ",
             trail_fade: "フェード",
+            trail_fade_curve: "減衰カーブ",
+            trail_lifetime: "フェード時間(ms, 0=自動)",
+            trail_smoothness: "滑らかさ",
+            trail_glow: "グロー",
+            trail_taper: "幅テーパー",
             scale: "スケール",
             left_pos_x: "左スティック位置(X)",
             right_pos_x: "右スティック位置(X)",
@@ -433,6 +443,11 @@ const UI = {
         bind('trail-color', 'trails', 'color', 'text');
         bind('trail-width', 'trails', 'width', 'range');
         bind('trail-fade', 'trails', 'fade', 'checkbox');
+        bind('trail-fade-curve', 'trails', 'fadeCurve');
+        bind('trail-lifetime', 'trails', 'lifetime', 'range');
+        bind('trail-smoothness', 'trails', 'smoothness', 'range');
+        bind('trail-glow', 'trails', 'glow', 'range');
+        bind('trail-taper', 'trails', 'taper', 'range');
 
         bind('invert-ly', 'input', 'invertLy', 'checkbox');
         bind('invert-ry', 'input', 'invertRy', 'checkbox');

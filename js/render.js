@@ -63,10 +63,13 @@
 
     // Catmull-Rom point, clamped to the segment bounding box (expanded a
     // little) so sharp reversals don't bulge outside the actual path.
-    function catmullRomPoint(p0, p1, p2, p3, t, out) {
+    // tension: tangent scale. 0.5 = classic Catmull-Rom (default),
+    // lower = straighter segments, higher = rounder corners.
+    function catmullRomPoint(p0, p1, p2, p3, t, out, tension) {
+        var k = Number.isFinite(tension) ? tension : 0.5;
         var t2 = t * t, t3 = t2 * t;
-        var v0 = (p2.x - p0.x) * 0.5, v1 = (p3.x - p1.x) * 0.5;
-        var w0 = (p2.y - p0.y) * 0.5, w1 = (p3.y - p1.y) * 0.5;
+        var v0 = (p2.x - p0.x) * k, v1 = (p3.x - p1.x) * k;
+        var w0 = (p2.y - p0.y) * k, w1 = (p3.y - p1.y) * k;
         out.x = (2 * p1.x - 2 * p2.x + v0 + v1) * t3 +
             (-3 * p1.x + 3 * p2.x - 2 * v0 - v1) * t2 + v0 * t + p1.x;
         out.y = (2 * p1.y - 2 * p2.y + w0 + w1) * t3 +
@@ -78,17 +81,42 @@
         return out;
     }
 
-    function alphaAt(t, now, lifetimeMs, fade) {
+    // curve: 'linear' | 'ease' (remain^2, default) | 'exp' (remain^3).
+    // Higher powers keep the head bright and drop the tail faster.
+    function alphaAt(t, now, lifetimeMs, fade, curve) {
         var remain = 1 - (now - t) / lifetimeMs;
         if (remain <= 0) return 0;
-        // Fade off: still drop the last 15% to avoid pop-out.
-        return fade ? remain * remain : Math.min(1, remain / 0.15);
+        if (!fade) return Math.min(1, remain / 0.15); // avoid pop-out
+        if (curve === 'linear') return remain;
+        if (curve === 'exp') return remain * remain * remain;
+        return remain * remain;
+    }
+
+    // Normalize trail fade options from settings (defensive: the root
+    // web build's settings.js has no sanitizer).
+    function trailOptions(trails) {
+        var t = trails || {};
+        function num(v, min, max, dflt) {
+            return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : dflt;
+        }
+        var smoothness = num(t.smoothness, 0, 1, 0.5);
+        return {
+            curve: (t.fadeCurve === 'linear' || t.fadeCurve === 'exp') ? t.fadeCurve : 'ease',
+            lifetimeMs: num(t.lifetime, 0, 5000, 0),
+            // smoothness 0 -> 4px spacing / straight, 0.5 -> 2px / CR,
+            // 1 -> 1px spacing / rounder corners.
+            spacing: SAMPLE_SPACING * Math.pow(4, 0.5 - smoothness),
+            tension: smoothness, // 0.5 = classic Catmull-Rom
+            glow: num(t.glow, 0, 1, 0.3),
+            taper: num(t.taper, 0, 1, 0.65)
+        };
     }
 
     // Resample trail history (pts[head..]) into evenly spaced ribbon
     // samples with per-sample alpha and width factor. `out` is a reused
     // array of sample objects; returns the sample count.
-    function resampleTrail(pts, head, now, lifetimeMs, fade, out) {
+    function resampleTrail(pts, head, now, lifetimeMs, fade, out, opts) {
+        opts = opts || trailOptions(null);
         var len = pts.length - head;
         var n = 0;
         if (len < 2) return 0;
@@ -104,8 +132,8 @@
             var s = out[n] || (out[n] = { x: 0, y: 0, alpha: 0, wf: 1, cap: 0, capX: 0, capY: 0 });
             var remain = Math.max(0, 1 - (now - t) / lifetimeMs);
             s.x = x; s.y = y;
-            s.alpha = alphaAt(t, now, lifetimeMs, fade);
-            s.wf = 0.35 + 0.65 * remain;
+            s.alpha = alphaAt(t, now, lifetimeMs, fade, opts.curve);
+            s.wf = (1 - opts.taper) + opts.taper * remain;
             s.cap = 0; s.capX = 0; s.capY = 0;
             n++;
         }
@@ -116,10 +144,10 @@
             var p2 = pts[head + i + 1];
             var p3 = pts[head + Math.min(len - 1, i + 2)];
             var dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-            var steps = Math.max(1, Math.min(32, Math.ceil(dist / SAMPLE_SPACING)));
+            var steps = Math.max(1, Math.min(64, Math.ceil(dist / opts.spacing)));
             for (var sIdx = 0; sIdx < steps; sIdx++) {
                 var t = sIdx / steps;
-                catmullRomPoint(p0, p1, p2, p3, t, tmp);
+                catmullRomPoint(p0, p1, p2, p3, t, tmp, opts.tension);
                 push(tmp.x, tmp.y, p1.t + (p2.t - p1.t) * t);
             }
         }
@@ -135,8 +163,8 @@
             var remainL = Math.max(0, 1 - (now - last.t) / lifetimeMs);
             var sL = out[n] || (out[n] = { x: 0, y: 0, alpha: 0, wf: 1, cap: 0, capX: 0, capY: 0 });
             sL.x = last.x; sL.y = last.y;
-            sL.alpha = alphaAt(last.t, now, lifetimeMs, fade);
-            sL.wf = 0.35 + 0.65 * remainL;
+            sL.alpha = alphaAt(last.t, now, lifetimeMs, fade, opts.curve);
+            sL.wf = (1 - opts.taper) + opts.taper * remainL;
             sL.cap = 0; sL.capX = 0; sL.capY = 0;
             n++;
         }
@@ -230,6 +258,7 @@
             stickToCanvas: stickToCanvas,
             catmullRomPoint: catmullRomPoint,
             alphaAt: alphaAt,
+            trailOptions: trailOptions,
             resampleTrail: resampleTrail,
             buildGrid: buildGrid,
             PROFILE_CORE: PROFILE_CORE,
@@ -532,8 +561,17 @@
         _updateTrails: function (settings, scale) {
             var maxLength = Math.max(1, Math.floor(Number(settings.trails.length) || 20));
             var now = performance.now();
-            // length = frames kept at 60fps, converted to a lifetime.
-            var lifetimeMs = Math.max(120, maxLength * (1000 / 60));
+            var opts = trailOptions(settings.trails);
+            // Explicit lifetime wins; otherwise length = frames kept at
+            // 60fps, converted to a lifetime.
+            var lifetimeMs = opts.lifetimeMs > 0
+                ? Math.max(60, opts.lifetimeMs)
+                : Math.max(120, maxLength * (1000 / 60));
+            // Point-count cap must not cut a long explicit lifetime short
+            // (points arrive at most once per frame; 240fps headroom).
+            if (opts.lifetimeMs > 0) {
+                maxLength = Math.max(maxLength, Math.ceil(lifetimeMs / 1000 * 240));
+            }
 
             this._addToTrail(this.trails.left, this.pos.left, now, maxLength, lifetimeMs);
             this._addToTrail(this.trails.right, this.pos.right, now, maxLength, lifetimeMs);
@@ -555,21 +593,21 @@
             var fade = !!settings.trails.fade;
 
             if (this.forceRedraw) this._clearAll(settings, scale);
-            this._drawSide('left', settings, scale, lineWidth, now, lifetimeMs, fade);
-            this._drawSide('right', settings, scale, lineWidth, now, lifetimeMs, fade);
+            this._drawSide('left', settings, scale, lineWidth, now, lifetimeMs, fade, opts);
+            this._drawSide('right', settings, scale, lineWidth, now, lifetimeMs, fade, opts);
         },
 
-        _drawSide: function (side, settings, scale, lineWidth, now, lifetimeMs, fade) {
+        _drawSide: function (side, settings, scale, lineWidth, now, lifetimeMs, fade, opts) {
             if (!this.forceRedraw) this._clearRect(this._dirtyRect(side, settings, scale));
             var trail = this.trails[side];
-            var count = resampleTrail(trail.pts, trail.head, now, lifetimeMs, fade, this.samples);
+            var count = resampleTrail(trail.pts, trail.head, now, lifetimeMs, fade, this.samples, opts);
             if (count < 2) return;
             // Wide faint glow pass, then the core pass. Both are single
             // ribbons; alpha interpolates inside the triangles.
             // Alpha/width compensated: the old stacked strokes inflated
             // both (glow alpha 0.10 stacked to ~0.5), so a single ribbon
             // pass needs more to keep the same visual weight.
-            this._drawRibbon(count, lineWidth * 3.0, 0.30, PROFILE_GLOW);
+            if (opts.glow > 0) this._drawRibbon(count, lineWidth * 3.0, opts.glow, PROFILE_GLOW);
             this._drawRibbon(count, lineWidth * 1.35, 1, PROFILE_CORE);
         },
 
